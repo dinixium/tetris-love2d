@@ -7,6 +7,8 @@ local MENU_COLS = 33
 local MENU_ROWS = 25
 local MENU_CELL = 24
 local MENU_X = 4
+local MENU_GROUP_ROWS = 3
+local MENU_GROUPS_BEFORE_CLEAR = 8
 
 local NAMES = {"I", "J", "L", "O", "S", "T", "Z"}
 local WHITE = {0.9, 0.93, 1.0}
@@ -100,6 +102,7 @@ local elapsed = 0
 local menuBoard
 local menuCurrent
 local menuDropTimer = 0
+local menuGroups = 0
 local titleFont
 local bigFont
 local font
@@ -675,7 +678,7 @@ end
 local function menuCollides(matrix, px, py)
   for r = 1, #matrix do
     for c = 1, #matrix[r] do
-      if matrix[r][c] == 1 then
+      if matrix[r][c] ~= 0 then
         local x = px + c - 1
         local y = py + r - 1
         if x < 1 or x > MENU_COLS or y > MENU_ROWS then
@@ -690,57 +693,45 @@ local function menuCollides(matrix, px, py)
   return false
 end
 
-local function menuClearLines()
-  local y = MENU_ROWS
-  while y >= 1 do
-    local full = true
-    for x = 1, MENU_COLS do
-      if menuBoard[y][x] == 0 then
-        full = false
-        break
+local function menuSpawn()
+  local matrix = {}
+  for r = 1, MENU_GROUP_ROWS do
+    matrix[r] = {}
+    for c = 1, MENU_COLS do
+      if math.random() < 0.82 then
+        matrix[r][c] = NAMES[math.random(#NAMES)]
+      else
+        matrix[r][c] = 0
       end
     end
-    if full then
-      table.remove(menuBoard, y)
-      table.insert(menuBoard, 1, menuEmptyRow())
-      y = MENU_ROWS
-    else
-      y = y - 1
-    end
   end
-end
-
-local function menuSpawn()
-  local name = NAMES[math.random(#NAMES)]
   menuCurrent = {
-    name = name,
-    matrix = copyMatrix(SHAPES[name]),
-    x = math.floor((MENU_COLS - 4) / 2) + 1,
-    y = 0
+    matrix = matrix,
+    x = 1,
+    y = 1 - MENU_GROUP_ROWS
   }
-  if menuCollides(menuCurrent.matrix, menuCurrent.x, menuCurrent.y) then
-    menuBoard = menuEmptyBoard()
-  end
   menuDropTimer = 0
 end
 
 local function menuReset()
   menuBoard = menuEmptyBoard()
+  menuGroups = 0
   menuDropTimer = 0
   menuSpawn()
 end
 
 local function menuLock()
   local lockOut = false
-  for r = 1, 4 do
-    for c = 1, 4 do
-      if menuCurrent.matrix[r][c] == 1 then
+  for r = 1, #menuCurrent.matrix do
+    for c = 1, #menuCurrent.matrix[r] do
+      local value = menuCurrent.matrix[r][c]
+      if value ~= 0 then
         local x = menuCurrent.x + c - 1
         local y = menuCurrent.y + r - 1
         if y < 1 then
           lockOut = true
         elseif y <= MENU_ROWS and x >= 1 and x <= MENU_COLS then
-          menuBoard[y][x] = menuCurrent.name
+          menuBoard[y][x] = value
         end
       end
     end
@@ -749,8 +740,12 @@ local function menuLock()
     menuReset()
     return
   end
-  menuClearLines()
-  menuSpawn()
+  menuGroups = menuGroups + 1
+  if menuGroups >= MENU_GROUPS_BEFORE_CLEAR then
+    menuReset()
+  else
+    menuSpawn()
+  end
 end
 
 local function menuUpdate(dt)
@@ -759,7 +754,7 @@ local function menuUpdate(dt)
     return
   end
   menuDropTimer = menuDropTimer + dt
-  if menuDropTimer >= 0.3 then
+  if menuDropTimer >= 0.18 then
     menuDropTimer = 0
     if not menuCollides(menuCurrent.matrix, menuCurrent.x, menuCurrent.y + 1) then
       menuCurrent.y = menuCurrent.y + 1
@@ -784,13 +779,14 @@ local function menuDraw()
     end
   end
   if menuCurrent then
-    for r = 1, 4 do
-      for c = 1, 4 do
-        if menuCurrent.matrix[r][c] == 1 then
+    for r = 1, #menuCurrent.matrix do
+      for c = 1, #menuCurrent.matrix[r] do
+        local value = menuCurrent.matrix[r][c]
+        if value ~= 0 then
           local x = menuCurrent.x + c - 1
           local y = menuCurrent.y + r - 1
           if x >= 1 and x <= MENU_COLS and y >= 1 and y <= MENU_ROWS then
-            menuDrawCell(x, y, menuCurrent.name, 0.16)
+            menuDrawCell(x, y, value, 0.16)
           end
         end
       end

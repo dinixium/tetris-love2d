@@ -7,7 +7,7 @@ A complete Tetris game built with LOVE2D and Lua.
 - 7-bag randomizer with a three-piece next queue
 - Hold piece, ghost piece, wall kicks, DAS/ARR movement
 - Soft drop, hard drop, combos, levels, and increasing speed
-- Main menu, instructions, pause menu, and game-over screen
+- Main menu with repeating multi-row background animation, instructions, pause menu, and game-over screen
 - Persistent high score
 - Chiptune music, sound effects, particles, and screen shake
 
@@ -46,7 +46,7 @@ Push a `v1.0.0` tag to publish a GitHub release. The packages are unsigned; macO
 To build the artifacts locally on Linux with network access:
 
 ```sh
-python3 scripts/build_release.py --output dist
+lua5.1 .github/scripts/build_release.lua --output dist
 ```
 
 ## Project structure
@@ -54,5 +54,5 @@ python3 scripts/build_release.py --output dist
 - `main.lua` — game logic, rendering, audio, and menus
 - `conf.lua` — LOVE2D window configuration
 - `assets/sounds/` — generated chiptune music and sound effects
-- `scripts/build_release.py` — release packaging
+- `.github/scripts/build_release.lua` — pure Lua release packaging
 - `.github/workflows/release.yml` — CI and release automation
