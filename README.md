@@ -30,8 +30,29 @@ love .
 - **P / Esc:** Pause
 - **Enter:** Confirm menu selection
 
+## Releases
+
+GitHub Actions builds these artifacts:
+
+- `tetris-source.tar.gz` — complete source tarball
+- `tetris.love` — LOVE2D game package
+- `tetris-linux-x86_64.AppImage` — Linux x86_64 AppImage
+- `tetris-windows-x86_64.zip` — Windows x64 executable package
+- `tetris-macos-universal.zip` — macOS universal2 app package
+- `SHA256SUMS` — artifact checksums
+
+Push a `v1.0.0` tag to publish a GitHub release. The packages are unsigned; macOS may require codesigning or right-click **Open** on first launch.
+
+To build the artifacts locally on Linux with network access:
+
+```sh
+python3 scripts/build_release.py --output dist
+```
+
 ## Project structure
 
 - `main.lua` — game logic, rendering, audio, and menus
 - `conf.lua` — LOVE2D window configuration
 - `assets/sounds/` — generated chiptune music and sound effects
+- `scripts/build_release.py` — release packaging
+- `.github/workflows/release.yml` — CI and release automation
