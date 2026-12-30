@@ -3,6 +3,10 @@ local BOARD_H = 20
 local CELL = 26
 local BOARD_X = 270
 local BOARD_Y = 50
+local MENU_COLS = 33
+local MENU_ROWS = 25
+local MENU_CELL = 24
+local MENU_X = 4
 
 local NAMES = {"I", "J", "L", "O", "S", "T", "Z"}
 local WHITE = {0.9, 0.93, 1.0}
@@ -93,6 +97,9 @@ local keysDown = {}
 local particles = {}
 local shake = 0
 local elapsed = 0
+local menuBoard
+local menuCurrent
+local menuDropTimer = 0
 local titleFont
 local bigFont
 local font
@@ -649,14 +656,150 @@ local function drawGame()
   love.graphics.pop()
 end
 
-local function drawMenu()
-  for i = 1, 12 do
-    local color = COLORS[NAMES[(i % 7) + 1]]
-    local x = (i * 67) % 800
-    local y = (elapsed * 30 + i * 53) % 650 - 25
-    love.graphics.setColor(color[1], color[2], color[3], 0.12)
-    love.graphics.rectangle("fill", x, y, 24, 24, 4, 4)
+local function menuEmptyRow()
+  local row = {}
+  for x = 1, MENU_COLS do
+    row[x] = 0
   end
+  return row
+end
+
+local function menuEmptyBoard()
+  local result = {}
+  for y = 1, MENU_ROWS do
+    result[y] = menuEmptyRow()
+  end
+  return result
+end
+
+local function menuCollides(matrix, px, py)
+  for r = 1, #matrix do
+    for c = 1, #matrix[r] do
+      if matrix[r][c] == 1 then
+        local x = px + c - 1
+        local y = py + r - 1
+        if x < 1 or x > MENU_COLS or y > MENU_ROWS then
+          return true
+        end
+        if y >= 1 and menuBoard[y][x] ~= 0 then
+          return true
+        end
+      end
+    end
+  end
+  return false
+end
+
+local function menuClearLines()
+  local y = MENU_ROWS
+  while y >= 1 do
+    local full = true
+    for x = 1, MENU_COLS do
+      if menuBoard[y][x] == 0 then
+        full = false
+        break
+      end
+    end
+    if full then
+      table.remove(menuBoard, y)
+      table.insert(menuBoard, 1, menuEmptyRow())
+      y = MENU_ROWS
+    else
+      y = y - 1
+    end
+  end
+end
+
+local function menuSpawn()
+  local name = NAMES[math.random(#NAMES)]
+  menuCurrent = {
+    name = name,
+    matrix = copyMatrix(SHAPES[name]),
+    x = math.floor((MENU_COLS - 4) / 2) + 1,
+    y = 0
+  }
+  if menuCollides(menuCurrent.matrix, menuCurrent.x, menuCurrent.y) then
+    menuBoard = menuEmptyBoard()
+  end
+  menuDropTimer = 0
+end
+
+local function menuReset()
+  menuBoard = menuEmptyBoard()
+  menuDropTimer = 0
+  menuSpawn()
+end
+
+local function menuLock()
+  local lockOut = false
+  for r = 1, 4 do
+    for c = 1, 4 do
+      if menuCurrent.matrix[r][c] == 1 then
+        local x = menuCurrent.x + c - 1
+        local y = menuCurrent.y + r - 1
+        if y < 1 then
+          lockOut = true
+        elseif y <= MENU_ROWS and x >= 1 and x <= MENU_COLS then
+          menuBoard[y][x] = menuCurrent.name
+        end
+      end
+    end
+  end
+  if lockOut then
+    menuReset()
+    return
+  end
+  menuClearLines()
+  menuSpawn()
+end
+
+local function menuUpdate(dt)
+  if not menuBoard or not menuCurrent then
+    menuReset()
+    return
+  end
+  menuDropTimer = menuDropTimer + dt
+  if menuDropTimer >= 0.3 then
+    menuDropTimer = 0
+    if not menuCollides(menuCurrent.matrix, menuCurrent.x, menuCurrent.y + 1) then
+      menuCurrent.y = menuCurrent.y + 1
+    else
+      menuLock()
+    end
+  end
+end
+
+local function menuDrawCell(x, y, name, alpha)
+  local color = COLORS[name]
+  love.graphics.setColor(color[1], color[2], color[3], alpha)
+  love.graphics.rectangle("fill", MENU_X + (x - 1) * MENU_CELL + 1, (y - 1) * MENU_CELL + 1, MENU_CELL - 2, MENU_CELL - 2, 3, 3)
+end
+
+local function menuDraw()
+  for y = 1, MENU_ROWS do
+    for x = 1, MENU_COLS do
+      if menuBoard[y][x] ~= 0 then
+        menuDrawCell(x, y, menuBoard[y][x], 0.08)
+      end
+    end
+  end
+  if menuCurrent then
+    for r = 1, 4 do
+      for c = 1, 4 do
+        if menuCurrent.matrix[r][c] == 1 then
+          local x = menuCurrent.x + c - 1
+          local y = menuCurrent.y + r - 1
+          if x >= 1 and x <= MENU_COLS and y >= 1 and y <= MENU_ROWS then
+            menuDrawCell(x, y, menuCurrent.name, 0.16)
+          end
+        end
+      end
+    end
+  end
+end
+
+local function drawMenu()
+  menuDraw()
   drawText("TETRIS", 100, 95, 600, "center", titleFont, ACCENT)
   drawText("LOVE2D EDITION", 100, 165, 600, "center", font, MUTED)
   local items = {
@@ -733,6 +876,7 @@ function love.load()
   bigFont = love.graphics.newFont(32)
   font = love.graphics.newFont(20)
   smallFont = love.graphics.newFont(14)
+  menuReset()
   local soundNames = {"move", "rotate", "lock", "clear", "tetris", "level", "select", "drop", "gameover"}
   for _, name in ipairs(soundNames) do
     sounds[name] = love.audio.newSource("assets/sounds/" .. name .. ".wav", "static")
@@ -751,7 +895,9 @@ function love.update(dt)
   elapsed = elapsed + dt
   updateParticles(dt)
   shake = math.max(0, shake - dt * 30)
-  if state == "playing" then
+  if state == "menu" then
+    menuUpdate(dt)
+  elseif state == "playing" then
     updatePlaying(dt)
   end
 end
