@@ -20,9 +20,7 @@ jobs:
       - name: Install Lua
         run: sudo apt-get update && sudo apt-get install -y lua5.1
       - name: Check Lua syntax
-        run: luac5.1 -p main.lua conf.lua
-      - name: Check packaging script
-        run: python3 -m py_compile scripts/build_release.py
+        run: luac5.1 -p main.lua conf.lua .github/scripts/build_release.lua
 
   package:
     runs-on: ubuntu-latest
@@ -31,8 +29,10 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - name: Install packaging tools
+        run: sudo apt-get update && sudo apt-get install -y lua5.1 zip unzip
       - name: Build release artifacts
-        run: python3 scripts/build_release.py --love-version 11.5 --output dist
+        run: lua5.1 .github/scripts/build_release.lua --love-version 11.5 --output dist
       - uses: actions/upload-artifact@v4
         with:
           name: tetris-release
